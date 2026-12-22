@@ -1,5 +1,8 @@
 # xara-web
 
+> **Only a demo, not actively developed.** It shows the modem running in a browser; it is not
+> meant for use on the air and gets no further features. Live: <https://zehrer.github.io/xara/>
+
 The xara HF modem compiled to WebAssembly, plus a small web page that uses it: a text chat
 that travels as sound from one device's speaker to the other's microphone. The page is static;
 nothing runs on a server.
