@@ -1214,7 +1214,10 @@ mod tests {
         assert_eq!(tune_for("N0GW-10", &[], Some(file)), Tune::To("N0GW-10".into(), 7101.0));
         assert_eq!(tune_for("K1ABC-10", &[], Some(file)), Tune::To("K1ABC".into(), 7099.8));
         // A gateway with no channel on the band is refused, an unknown station left alone
-        assert_eq!(tune_for("K1NO", &[], Some(file)), Tune::Refuse("no channel for K1NO on 40 m in the gateway list".into()));
+        assert_eq!(
+            tune_for("K1NO", &[], Some(file)),
+            Tune::Refuse("no channel for K1NO on 40 m in the gateway list".into())
+        );
         assert_eq!(tune_for("K9XYZ", &[], Some(file)), Tune::Leave);
         assert_eq!(tune_for("K9XYZ", &list, None), Tune::Leave);
         let a = parse(&argv("--call N2CALL --capture c --playback p --gateway-file /x/autotune.txt")).unwrap().unwrap();
