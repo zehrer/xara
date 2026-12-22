@@ -1,0 +1,33 @@
+name: Web demo
+
+on:
+  push:
+    branches: [main]
+    paths: ['crates/**', 'Cargo.*', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
+      - run: crates/xara-web/build.sh
+      - run: node crates/xara-web/tests/latency.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: crates/xara-web/web
+      - id: deploy
+        uses: actions/deploy-pages@v4

@@ -827,3 +827,8 @@ mod tests {
         assert!(Permit::take(&n, MAX_PENDING).is_some());
     }
 }
+
+#[cfg(not(any(unix, windows)))]
+fn random_bytes(_: &mut [u8]) -> std::io::Result<()> {
+    Err(std::io::ErrorKind::Unsupported.into())
+}

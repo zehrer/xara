@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>xara Audio-Chat</title>
+<meta name="claude:search" content="Ein Chat, der Text als Ton zwischen zwei Geräten überträgt: Das VARA-kompatible HF-Modem xara läuft als WebAssembly im Browser. Mit Wasserfallanzeige, Verbindungsaufbau, Latenzmessung über Lautsprecher und Mikrofon und einer Simulation ohne Mikrofon. Aluminiumgrau mit schwarzem Display und Orange. Auch: Software-Modem, Soundmodem, Datenfunk-Test.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#202226);--ink:light-dark(#0c0d0f,#f1f2f4);--dim:light-dark(#55585f,#a4a8b0);--line:light-dark(#c9ccd1,#383b41);--hot:#ff4f00;--hotink:light-dark(#b93900,#ff8a52)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
+.w{max-width:1100px;margin:auto;padding-inline:max(16px,3vw)}
+h1{font-size:clamp(26px,5vw,38px);line-height:1.05;font-weight:500;margin:0}
+h2{font-size:18px;font-weight:600;margin:0 0 10px}
+p{margin:0;max-width:68ch}.dim{color:var(--dim);font-size:14px}
+button,input,select{font:inherit;color:inherit;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);padding:8px 14px}
+input,select{width:100%}button{cursor:pointer;font-weight:500}
+button.go{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled,input:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+label{font-size:14px;color:var(--dim);display:grid;gap:4px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:center;padding-block:20px 16px}
+.seg{display:flex;border:1px solid var(--ink);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:none}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.scope{background:#0a0a0b;color:#f4f4f5;padding-block:14px}
+.read{display:flex;flex-wrap:wrap;gap:6px 26px;align-items:baseline;justify-content:space-between}
+#state{font-size:clamp(22px,5vw,32px);font-weight:500;line-height:1.15}
+.nums{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:14px;color:#b4b6bb;font-variant-numeric:tabular-nums}.nums b{color:#fff;font-weight:500}
+#fall{display:block;width:100%;height:clamp(150px,30vh,260px);margin-top:12px;image-rendering:pixelated;background:#000}
+.ax{display:flex;justify-content:space-between;font-size:13px;color:#b4b6bb;margin-top:4px}
+.meter{height:6px;background:#2a2b2f;margin-top:8px}.meter i{display:block;height:100%;width:0;background:#f4f4f5}.meter i.tx{background:var(--hot)}
+</style>
+<header class="w top">
+  <h1>xara Audio-Chat</h1>
+  <div class="seg" role="group" aria-label="Betriebsart"><button id="mSim" aria-pressed="true">Simulation</button><button id="mMic" aria-pressed="false">Mikrofon</button></div>
+</header>
+<section class="scope"><div class="w">
+  <div class="read"><div id="state" role="status">Modem wird geladen …</div>
+  <div class="nums"><span>S/N <b id="sn">–</b></span><span>Tempo <b id="rate">–</b></span><span>Latenz <b id="lat">–</b></span><span>Aussetzer <b id="late">0</b></span></div></div>
+  <canvas id="fall" width="256" height="130" role="img" aria-label="Wasserfall: Frequenzspektrum von 0 bis 3000 Hertz im Zeitverlauf"></canvas>
+  <div class="ax"><span>0</span><span>1000</span><span>2000</span><span>3000 Hz</span></div>
+  <div class="meter"><i id="lvl"></i></div>
+  <div class="ax"><span id="dir">Pegel Empfang</span><span id="db">–</span></div>
+</div></section>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:32px;padding-block:24px 40px}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr);gap:26px}}
+.f{display:grid;gap:12px;align-content:start}.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+#log{height:clamp(200px,38vh,380px);overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:14px;background:var(--card);border-radius:10px}
+#log div{max-width:85%;padding:8px 12px;border-radius:10px;overflow-wrap:anywhere;align-self:flex-start;background:var(--bg)}
+#log .me{align-self:flex-end;background:var(--ink);color:var(--bg)}#log .sys{align-self:center;background:none;color:var(--dim);font-size:14px;padding:0;text-align:center}
+#log small{display:block;font-size:13px;opacity:.75}
+form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:10px}
+#note{padding:12px 14px;border-radius:8px;background:var(--card);border:1px solid var(--hot)}
+input[type=range]{padding:0;accent-color:var(--hot);border:0;background:none}
+details{border-top:1px solid var(--line);padding-top:6px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500}summary::before{content:"+";width:22px}details[open] summary::before{content:"–"}
+ol{margin:0;padding-left:22px;display:grid;gap:6px}
+footer{border-top:1px solid var(--line);padding-block:20px 40px}a{color:var(--hotink)}
+</style>
+<main class="w">
+  <section class="f" aria-label="Verbindung">
+    <h2>Verbindung</h2>
+    <p id="note" hidden></p>
+    <div class="two"><label>Dieses Gerät<input id="call" maxlength="10" autocapitalize="characters" autocomplete="off" spellcheck="false" value="TEST1"></label>
+    <label>Gegenstelle<input id="peer" maxlength="10" autocapitalize="characters" autocomplete="off" spellcheck="false" value="TEST2"></label></div>
+    <button id="swap">Rufzeichen tauschen</button>
+    <div id="mic" class="f" hidden>
+      <button id="audio" class="go">Mikrofon einschalten</button>
+      <button id="calib" disabled>Latenz messen</button>
+    </div>
+    <button id="dial" class="go" disabled>Verbinden</button>
+    <label>Sendepegel <span id="drvT"></span><input id="drive" type="range" min="-30" max="0" step="1" value="-5"></label>
+    <details><summary>Audio und Bandbreite</summary><div class="f">
+      <label>Bandbreite (auf beiden Geräten gleich)<select id="bw"><option value="500">500 Hz, robust</option><option value="2300" selected>2300 Hz, Standard</option><option value="2750">2750 Hz</option></select></label>
+      <label>Eingang<select id="inDev"><option value="">Standardgerät</option></select></label>
+      <label id="outL" hidden>Ausgang<select id="outDev"><option value="">Standardgerät</option></select></label>
+      <label>Puffer (größer bei Aussetzern)<select id="lead"><option value="40">40 ms</option><option value="80" selected>80 ms</option><option value="160">160 ms</option><option value="300">300 ms</option></select></label>
+    </div></details>
+  </section>
+  <section aria-label="Chat">
+    <h2>Chat</h2>
+    <div id="log" aria-live="polite" tabindex="0"></div>
+    <form id="chat"><input id="text" aria-label="Nachricht" maxlength="500" autocomplete="off" placeholder="Nachricht" disabled><button id="sendB" class="go" disabled>Senden</button></form>
+    <p class="dim" id="hint" style="margin-top:10px"></p>
+  </section>
+</main>
+<footer class="w f">
+  <h2>Test mit zwei Geräten</h2>
+  <ol><li>Seite auf beiden Geräten im Browser öffnen und auf „Mikrofon“ stellen.</li><li>Auf dem zweiten Gerät „Rufzeichen tauschen“ drücken.</li><li>Auf beiden das Mikrofon einschalten, Medienlautstärke auf etwa die Hälfte, Bluetooth-Geräte trennen.</li><li>Nacheinander auf jedem Gerät „Latenz messen“. Man hört drei kurze Zirptöne.</li><li>Auf einem Gerät „Verbinden“. Der Aufbau dauert rund 10 Sekunden.</li></ol>
+  <p class="dim">Der Bildschirm muss an bleiben. Alles wird nur auf dem Gerät verarbeitet, die Seite speichert keinen Ton. Die Übertragung ist unverschlüsselt. Auf Funkfrequenzen gelten die Lizenzregeln, dort das eigene Rufzeichen verwenden.</p>
+  <p class="dim">Modem: <a href="https://github.com/NR5P/xara">xara</a>, © 2026 x0rro, MIT-Lizenz. Das Originalprojekt ist eingestellt, der Code stammt aus dem Fork von NR5P.</p>
+</footer>
+<script src="modem.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const KEEP = ['call', 'peer', 'bw', 'drive', 'lead'];
+let store = {}; try { store = JSON.parse(localStorage.getItem('xara') || '{}'); } catch {}
+for (const k of KEEP) if (store[k] != null) $(k).value = store[k];
+const save = () => { for (const k of KEEP) store[k] = $(k).value; try { localStorage.setItem('xara', JSON.stringify(store)); } catch {} };
+
+let mode = 'sim', ready = false, linked = false, st = 'Listen', ctx = null, stream = null, node = null, measuring = false, auto = true, out = [], lock = null, late0 = 0, lateN = 0;
+const showLate = n => { lateN = n; $('late').textContent = n - late0; };
+const worker = new Worker('worker.js');
+const go = (t, d = {}, tr = []) => worker.postMessage({ t, ...d }, tr);
+
+/* Audio side of the block queue. Output block k always plays a fixed time after input block k,
+   so the latency stays constant; a late block becomes a gap and is counted. */
+function Queue(port, lead) {
+  const N = 480, R = 96000, ring = new Float32Array(R);
+  let inb = new Float32Array(N), n = 0, t = 0, late = 0;
+  port.onmessage = e => {
+    const b = new Float32Array(e.data.buf), s = (e.data.k + 1) * N + lead;
+    if (s < t) late++;
+    for (let i = 0; i < N; i++) if (s + i >= t) ring[(s + i) % R] = b[i];
+  };
+  this.late = () => late;
+  this.run = (i, o) => {
+    for (let j = 0; j < o.length; j++, t++) {
+      o[j] = ring[t % R]; ring[t % R] = 0;
+      inb[n++] = i ? i[j] : 0;
+      if (n === N) { port.postMessage({ k: (t + 1) / N - 1, buf: inb.buffer }, [inb.buffer]); inb = new Float32Array(N); n = 0; }
+    }
+  };
+}
+const WORKLET = `${Queue}
+registerProcessor('xara', class extends AudioWorkletProcessor {
+  constructor() { super(); this.c = 0; this.port.onmessage = e => { this.q = new Queue(e.data.port, e.data.lead); }; }
+  process(i, o) {
+    if (this.q) { this.q.run(i[0][0], o[0][0]); for (let c = 1; c < o[0].length; c++) o[0][c].set(o[0][0]); if (++this.c % 400 === 0) this.port.postMessage(this.q.late()); }
+    return true;
+  }
+});`;
+
+const LABEL = { Listen: 'Hört zu', Calling: 'Ruft an …', Answering: 'Antwortet …', HeaderSent: 'Handshake …', Receiving: 'Empfängt', Break: 'Richtungswechsel', Sending: 'Sendet', Qrt: 'Trennt …', Closing: 'Trennt …', IdleSent: 'Verbunden', Idle: 'Verbunden', FqWait: 'Wartet auf Antwort' };
+const active = () => ready && (mode === 'sim' || !!ctx);
+function ui() {
+  const on = active(), busy = st !== 'Listen';
+  $('state').textContent = !ready ? 'Modem wird geladen …' : !on ? 'Mikrofon ist aus' : measuring ? 'Misst Latenz …' : (LABEL[st] || st) + (linked && st !== 'Idle' && st !== 'IdleSent' ? ' · verbunden' : '');
+  $('mSim').setAttribute('aria-pressed', mode === 'sim'); $('mMic').setAttribute('aria-pressed', mode === 'mic');
+  $('mic').hidden = mode !== 'mic';
+  $('audio').textContent = ctx ? 'Mikrofon ausschalten' : 'Mikrofon einschalten'; $('audio').className = ctx ? '' : 'go';
+  $('calib').disabled = !ctx || busy || measuring;
+  $('dial').disabled = !on || measuring;
+  $('dial').textContent = linked ? 'Trennen' : busy ? 'Abbrechen' : 'Verbinden';
+  for (const i of ['call', 'peer', 'bw', 'swap', 'lead', 'inDev', 'outDev']) $(i).disabled = busy || measuring;
+  $('text').disabled = $('sendB').disabled = !linked;
+  $('drvT').textContent = $('drive').value + ' dB';
+  $('hint').textContent = mode === 'sim' ? 'Simulation in dreifacher Geschwindigkeit, ohne Ton: Eine zweite Modem-Instanz auf dieser Seite schickt jede Nachricht als Echo zurück.' : linked ? 'Es sendet immer nur eine Seite. Antworten kommen erst nach dem Richtungswechsel.' : 'Zum Schreiben zuerst verbinden.';
+}
+function say(text, cls = '', sub = '') {
+  const d = document.createElement('div'); d.className = cls; d.textContent = text;
+  if (sub) { const s = document.createElement('small'); s.textContent = sub; d.append(s); }
+  $('log').append(d); $('log').scrollTop = 1e9; return d;
+}
+const note = t => { $('note').textContent = t || ''; $('note').hidden = !t; };
+function calls() {
+  for (const i of ['call', 'peer']) $(i).value = $(i).value.toUpperCase().trim();
+  const ok = ['call', 'peer'].every(i => /^[A-Z0-9]{3,7}(-([TRXL]|[1-9]|1[0-9]))?$/.test($(i).value)) && $('call').value !== $('peer').value;
+  note(ok ? '' : 'Rufzeichen: 3 bis 7 Buchstaben oder Ziffern, auf Wunsch mit SSID wie -7, und auf beiden Seiten verschieden.');
+  if (ok) save(); return ok;
+}
+const settings = () => ({ call: $('call').value, peer: $('peer').value, bw: +$('bw').value, drive: +$('drive').value });
+function reset() { linked = false; st = 'Listen'; out = []; for (const i of ['sn', 'rate']) $(i).textContent = '–'; }
+function startSim() { reset(); $('lat').textContent = '100 ms'; $('late').textContent = '0'; go('sim', settings()); ui(); }
+
+/* waterfall */
+const cv = $('fall'), g = cv.getContext('2d'), row = g.createImageData(256, 1);
+const heat = (v, tx) => { const t = v / 255; return tx ? [255 * Math.min(1, t * 1.5), 79 * t + 150 * Math.max(0, t - .7), 60 * Math.max(0, t - .6)] : [235 * t ** 1.4, 240 * t ** 1.3, 255 * t]; };
+function spec({ bins, tx, db, buffered }) {
+  g.drawImage(cv, 0, 1);
+  for (let i = 0; i < 256; i++) { const [r, gg, b] = heat(bins[i], tx); row.data.set([r, gg, b, 255], i * 4); }
+  g.putImageData(row, 0, 0);
+  $('lvl').style.width = Math.max(0, Math.min(100, (db + 70) / 70 * 100)) + '%'; $('lvl').className = tx ? 'tx' : '';
+  $('db').textContent = db.toFixed(0) + ' dB'; $('dir').textContent = tx ? 'Pegel Senden' : db > -6 ? 'Pegel Empfang, übersteuert' : 'Pegel Empfang';
+  if (out.length && !buffered && out[0].at < performance.now() - 700) for (const o of out.splice(0)) o.el.querySelector('small').textContent = 'übertragen';
+}
+
+const on = {
+  ready() { ready = true; if (mode === 'sim' && calls()) { startSim(); if (auto) { auto = false; $('dial').click(); } } ui(); },
+  spec,
+  msg({ text }) { say(text, '', $('peer').value); },
+  dial({ ok }) { if (!ok) say('Das Modem ist gerade beschäftigt. Bitte gleich noch einmal versuchen.', 'sys'); },
+  error({ msg }) { note('Modemfehler: ' + msg + '. Bitte die Seite neu laden.'); },
+  cal({ ms, used }) {
+    measuring = false; reset(); setTimeout(() => { late0 = lateN; showLate(lateN); }, 1500);
+    if (ms == null) { note('Die Testtöne kamen nicht am Mikrofon an. Lautstärke erhöhen, Kopfhörer oder Bluetooth trennen und erneut messen. Bis dahin rechnet das Modem mit ' + used + ' ms.'); $('lat').textContent = 'geschätzt ' + used + ' ms'; }
+    else { note(''); store.rt = Math.round(ms); save(); $('lat').textContent = store.rt + ' ms'; say('Latenz dieses Geräts (Lautsprecher bis Mikrofon, mit Puffer): ' + store.rt + ' ms', 'sys'); }
+    ui();
+  },
+  ev({ k, a }) {
+    if (k === 'state') st = a[0];
+    if (k === 'connected') { linked = true; const p = a[0] === $('call').value ? a[1] : a[0]; $('peer').value = p; say('Verbunden mit ' + p, 'sys'); }
+    if (k === 'disconnected') { if (linked) say('Verbindung beendet', 'sys'); for (const o of out.splice(0)) o.el.querySelector('small').textContent = 'nicht bestätigt'; linked = false; }
+    if (k === 'unable') say('Keine Antwort von ' + $('peer').value, 'sys');
+    if (k === 'timeout') say('Zeitüberschreitung', 'sys');
+    if (k === 'sn') $('sn').textContent = (+a[0]).toFixed(0) + ' dB';
+    if (k === 'rate') $('rate').textContent = a[1] + ' bit/s';
+    ui();
+  },
+};
+worker.onmessage = e => on[e.data.t]?.(e.data);
+worker.onerror = e => note('Das Modem konnte nicht starten: ' + (e.message || 'Worker blockiert'));
+
+/* microphone */
+async function audioOff() {
+  go('stop'); stream?.getTracks().forEach(t => t.stop()); node?.disconnect(); const c = ctx; ctx = stream = node = null; measuring = false; reset();
+  lock?.release().catch(() => {}); lock = null; await c?.close().catch(() => {}); ui();
+}
+async function audioOn() {
+  if (!calls()) return; save(); note('');
+  let c;
+  try {
+    c = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' }); c.resume();
+    if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('x'), { name: 'NotAllowedError' });
+    const id = $('inDev').value;
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1, ...(id ? { deviceId: { exact: id } } : {}) } });
+    await c.resume();
+    if (c.sampleRate !== 48000) throw new Error('Der Browser liefert kein Audio mit 48 kHz');
+    if ($('outDev').value && c.setSinkId) await c.setSinkId($('outDev').value);
+    const src = c.createMediaStreamSource(stream), lead = $('lead').value * 48, ch = new MessageChannel();
+    try {
+      const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
+      await c.audioWorklet.addModule(url);
+      node = new AudioWorkletNode(c, 'xara', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
+      node.port.postMessage({ port: ch.port1, lead }, [ch.port1]);
+      node.port.onmessage = e => showLate(e.data);
+    } catch {
+      node = c.createScriptProcessor(1024, 1, 2); const q = new Queue(ch.port1, lead + 1920); let i = 0;
+      node.onaudioprocess = e => { const o = e.outputBuffer; q.run(e.inputBuffer.getChannelData(0), o.getChannelData(0)); o.getChannelData(1).set(o.getChannelData(0)); if (++i % 50 === 0) showLate(q.late()); };
+    }
+    src.connect(node); node.connect(c.destination); ctx = c; reset();
+    const known = store.rt > 0, rt = known ? store.rt : 350;
+    go('mic', { ...settings(), rt, port: ch.port2 }, [ch.port2]);
+    $('lat').textContent = known ? rt + ' ms' : 'geschätzt ' + rt + ' ms'; late0 = 0; showLate(0);
+    say(known ? 'Mikrofon an. Dieses Gerät hört zu.' : 'Mikrofon an. Als Nächstes die Latenz messen.', 'sys');
+    stream.getAudioTracks()[0].onended = audioOff;
+    try { lock = await navigator.wakeLock.request('screen'); } catch {}
+    devices();
+  } catch (e) {
+    stream?.getTracks().forEach(t => t.stop()); stream = null; c?.close().catch(() => {});
+    note(e.name === 'NotAllowedError' ? 'Kein Zugriff auf das Mikrofon. In Apps mit eingebettetem Browser, etwa der Claude-App, ist es oft gesperrt: Bitte die Seite direkt in Chrome oder Safari öffnen und dort erlauben. Nach dem Erlauben lädt die Seite eventuell einmal neu.' : e.name === 'NotFoundError' ? 'Es wurde kein Mikrofon gefunden.' : 'Audio konnte nicht starten: ' + e.message);
+  }
+  ui();
+}
+async function devices() {
+  const l = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+  for (const [sel, kind] of [['inDev', 'audioinput'], ['outDev', 'audiooutput']]) {
+    const v = $(sel).value; $(sel).replaceChildren(new Option('Standardgerät', ''), ...l.filter(d => d.kind === kind && d.deviceId && d.deviceId !== 'default').map(d => new Option(d.label || 'Gerät', d.deviceId))); $(sel).value = v;
+  }
+  $('outL').hidden = !('setSinkId' in AudioContext.prototype);
+}
+const restart = async () => { if (mode === 'sim') startSim(); else if (ctx) { await audioOff(); await audioOn(); } };
+
+$('mSim').onclick = async () => { if (mode === 'sim') return; await audioOff(); mode = 'sim'; note(''); $('log').replaceChildren(); if (calls()) startSim(); ui(); };
+$('mMic').onclick = () => { if (mode === 'mic') return; go('stop'); mode = 'mic'; reset(); note(''); $('log').replaceChildren(); $('lat').textContent = store.rt ? store.rt + ' ms' : '–'; ui(); };
+$('audio').onclick = () => ctx ? audioOff() : audioOn();
+$('calib').onclick = () => { measuring = true; note(''); go('cal'); ui(); };
+$('dial').onclick = () => { if (linked) go('disconnect'); else if (st !== 'Listen') go('abort'); else if (calls()) { say('Rufe ' + $('peer').value + ' …', 'sys'); go('connect', { peer: $('peer').value }); } };
+$('swap').onclick = () => { [$('call').value, $('peer').value] = [$('peer').value, $('call').value]; if (calls()) restart(); };
+$('call').onchange = $('bw').onchange = () => { if (calls()) restart(); };
+$('peer').onchange = () => { if (calls() && mode === 'sim') startSim(); };
+$('lead').onchange = () => { store.rt = 0; save(); restart(); };
+$('inDev').onchange = $('outDev').onchange = () => { store.rt = 0; save(); restart(); };
+$('drive').oninput = () => { save(); go('drive', { db: +$('drive').value }); ui(); };
+$('chat').onsubmit = e => {
+  e.preventDefault(); const t = $('text').value.replace(/\s+/g, ' ').trim(); if (!t || !linked) return;
+  out.push({ el: say(t, 'me', 'wird übertragen …'), at: performance.now() }); go('send', { text: t }); $('text').value = '';
+};
+document.addEventListener('visibilitychange', async () => { if (!document.hidden && ctx) try { lock = await navigator.wakeLock.request('screen'); } catch {} });
+
+ui();
+const b = Uint8Array.from(atob(self.XARA_WASM), c => c.charCodeAt(0));
+go('init', { wasm: b.buffer }, [b.buffer]);
+}
+</script>
+</body>
+</html>

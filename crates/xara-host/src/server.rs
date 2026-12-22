@@ -358,3 +358,6 @@ fn read_data(mut s: TcpStream, tx: &SyncSender<Input>, hold: &Hold) {
         }
     }
 }
+
+#[cfg(not(any(unix, windows)))]
+fn reset(_: &TcpStream) {}

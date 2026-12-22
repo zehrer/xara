@@ -25,6 +25,7 @@ to transmit, add `--radio` and `--ptt` flags.
  - Android app: the same modem on an Android phone or tablet, see [Android](#android)
  - Windows app: the same modem with a window and a tray icon, see [Windows](#windows)
  - Linux app: the same modem with a window and its live link status, see [Linux app](#linux-app)
+ - web demo: the HF modem as WebAssembly, a chat over speaker and microphone, see [crates/xara-web](crates/xara-web/README.md)
 
 ## building
 

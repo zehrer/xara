@@ -5,3 +5,5 @@
 /build
 /android/.kotlin
 /android/app/.cxx
+/crates/xara-web/web/modem.js
+/crates/xara-web/tests/node_modules

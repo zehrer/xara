@@ -49,6 +49,7 @@ here when you build OpenSlot is the modem OpenSlot gets. See [section 8](#8-how-
 | `crates/xara-ui` | the built-in web UI (port 8080) and its settings |
 | `crates/xara` | the `xara` and `xara-monitor` commands, audio backends, PTT |
 | `crates/xara-ffi` | the modem as a library (C header `crates/xara-ffi/include/xara.h`, JNI) for the apps and OpenSlot |
+| `crates/xara-web` | the HF modem as WebAssembly and the web demo; has its own README |
 | `crates/xara-testkit` | test helpers |
 | `linux/`, `macos/`, `windows/`, `ios/`, `android/` | the apps; each has its own README |
 | `scripts/` | build and release scripts |

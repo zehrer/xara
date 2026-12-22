@@ -1,0 +1,19 @@
+[package]
+name = "xara-web"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+readme = "README.md"
+repository.workspace = true
+description = "The xara HF modem as WebAssembly, with a browser audio chat demo."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+xara-phy.workspace = true
+xara-arq.workspace = true
+xara-host.workspace = true
+xara-ui.workspace = true

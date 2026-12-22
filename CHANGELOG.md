@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- web demo: the HF modem compiled to WebAssembly with a chat over speaker and
+  microphone, in `crates/xara-web`, deployed to GitHub Pages by `pages.yml`
 - Windows and Mac/iPhone audio: a loop turn that runs long (decoding a big
   frame) no longer cuts the audio still coming in. Playback runs dry for it,
   and that used to be made up by dropping captured audio, which mostly lost

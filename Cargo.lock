@@ -349,3 +349,13 @@ dependencies = [
  "xara-host",
  "xara-testkit",
 ]
+
+[[package]]
+name = "xara-web"
+version = "0.1.2"
+dependencies = [
+ "xara-arq",
+ "xara-host",
+ "xara-phy",
+ "xara-ui",
+]
